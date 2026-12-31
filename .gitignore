@@ -4,3 +4,9 @@ __pycache__/
 out
 website/
 docs-minimind/
+.venv/
+/本机配置.md
+/checkpoints/
+/dataset/pretrain_t2t_mini.jsonl
+/dataset/pretrain_t2t.jsonl
+/dataset/pretrain_smoke.jsonl
