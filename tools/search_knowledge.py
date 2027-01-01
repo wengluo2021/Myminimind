@@ -11,6 +11,8 @@ DEFAULT_KNOWLEDGE = (
     Path(__file__).resolve().parents[1] / 'data/interview/processed/knowledge.jsonl'
 )
 WORD_PATTERN = re.compile(r'[a-z0-9]+|[\u3400-\u9fff]+')
+CODE_PATTERN = re.compile(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*|-[a-z][a-z0-9_]*|\[[0-9:]+\])*')
+HAN_PATTERN = re.compile(r'[\u3400-\u9fff]')
 
 
 def keywords(text):
@@ -29,7 +31,9 @@ def search(path, query, limit):
 
 
 def ranked_cards(path, query, limit):
+    query = unicodedata.normalize('NFKC', query).casefold()
     query_terms = keywords(query)
+    query_code = set(CODE_PATTERN.findall(query))
     with path.open(encoding='utf-8') as source:
         approved = [card for card in map(json.loads, source) if card['review_status'] == 'approved']
 
@@ -43,6 +47,19 @@ def ranked_cards(path, query, limit):
                 (1 + (term in title)) * math.log1p(len(index) / frequency[term])
                 for term in sorted(matches)
             )
+        else:
+            score = 0.0
+        # Curated terminology supplements token overlap without using question IDs.
+        aliases = {unicodedata.normalize('NFKC', alias).casefold()
+                   for alias in card.get('search_aliases', [])}
+        for normalized in aliases:
+            if HAN_PATTERN.search(normalized):
+                matched = normalized in query
+            else:
+                matched = normalized in query_code
+            if matched:
+                score += 9
+        if score:
             scores.append((score, card))
     scores.sort(key=lambda hit: (-hit[0], hit[1]['id']))
     return scores[:limit]
