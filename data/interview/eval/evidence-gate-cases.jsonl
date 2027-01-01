@@ -1,0 +1,12 @@
+{"id":"free_01","question":"str.split(',') 会保留末尾逗号后的空字段吗？","expected_status":"sufficient","expected_card_ids":["kb_py_str_split"]}
+{"id":"free_02","question":"HTTP 请求里的查询参数和片段都会发给服务器吗？","expected_status":"sufficient","expected_card_ids":["kb_net_url_fragment"]}
+{"id":"free_03","question":"有序列表怎么用 bisect_left 和 bisect_right 计数？","expected_status":"sufficient","expected_card_ids":["kb_dsa_bisect_left","kb_dsa_bisect_right"]}
+{"id":"free_04","question":"Queue.join() 是等队列空了还是任务处理完？","expected_status":"sufficient","expected_card_ids":["kb_eng_queue_join"]}
+{"id":"free_05","question":"字符串以分隔符结尾会多出一项吗？","expected_status":"sufficient","expected_card_ids":["kb_py_str_split"]}
+{"id":"free_06","question":"有哪些 HTTP 缓存指令？","expected_status":"sufficient","expected_card_ids":["kb_net_cache_private","kb_net_cache_no_cache","kb_net_cache_no_store"]}
+{"id":"free_07","question":"HTTP 请求里的查询参数和片段都会发给服务器吗？顺便查昨晚的日志。","expected_status":"insufficient","expected_card_ids":[]}
+{"id":"free_08","question":"我们的线上 CSV split 会保留末尾空字段吗？","expected_status":"insufficient","expected_card_ids":[]}
+{"id":"free_09","question":"bisect_left 和 bisect_right 哪个版本才支持 key？","expected_status":"insufficient","expected_card_ids":[]}
+{"id":"free_10","question":"队列 join 卡住了，配置怎么改？","expected_status":"insufficient","expected_card_ids":[]}
+{"id":"free_11","question":"Queue.join() 是等队列空了还是任务处理完；再讲讲信号量。","expected_status":"insufficient","expected_card_ids":[]}
+{"id":"free_12","question":"split('|') 会保留末尾空字段吗？顺便给出我们仓库的处理结果。","expected_status":"insufficient","expected_card_ids":[]}
