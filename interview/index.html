@@ -29,6 +29,16 @@
     article { margin-top: 14px; border-top: 1px solid var(--line); padding: 12px 0; }
     h2 { font-size: 1.3rem; margin: 4px 0; }
     article p { margin: 6px 0; }
+    .practice { margin-top: 38px; padding: 20px 0 0; border-top: 2px solid var(--green); }
+    .practice-question { margin: 14px 0 4px; padding: 14px 16px; background: #fffdf6; border-left: 4px solid var(--green); }
+    .rubric { list-style: none; padding: 0; }
+    .rubric li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .rubric p { margin: 4px 0 0; }
+    .mark { display: inline-block; min-width: 5em; color: var(--green); font-weight: bold; }
+    .mark-review { color: #875118; }
+    .history-list { list-style: none; padding: 0; }
+    .history-list button { width: 100%; text-align: left; margin-top: 8px; }
+    .saved-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
@@ -48,6 +58,26 @@
       </div>
     </form>
     <section id="result" aria-label="查询结果" aria-live="polite"></section>
+    <section class="practice" aria-labelledby="practice-heading">
+      <div class="eyebrow">MINIMIND / PRACTICE DESK</div>
+      <h2 id="practice-heading">面试练习</h2>
+      <p id="practice-question" class="practice-question" aria-live="polite">点击「出一道题」开始练习。</p>
+      <button id="load-practice" type="button">出一道题</button>
+      <form id="practice-form" hidden>
+        <label for="practice-answer">你的回答</label>
+        <textarea id="practice-answer" maxlength="2000" required></textarea>
+        <div class="controls">
+          <button id="submit-practice" type="submit">提交答案</button>
+        </div>
+      </form>
+      <section id="practice-result" aria-label="练习反馈" aria-live="polite"></section>
+    </section>
+    <section class="practice" aria-labelledby="history-heading">
+      <h2 id="history-heading">我的练习记录</h2>
+      <p id="history-status" aria-live="polite">正在读取记录…</p>
+      <ul id="history-list" class="history-list"></ul>
+      <section id="history-record" aria-label="记录详情" aria-live="polite"></section>
+    </section>
   </main>
   <script>
     const form = document.querySelector('#question-form');
@@ -109,6 +139,140 @@
         append(result, 'p', '暂时无法查询，请稍后重试。', 'notice missing');
       } finally {
         submit.disabled = false;
+      }
+    });
+
+    const practiceQuestion = document.querySelector('#practice-question');
+    const loadPractice = document.querySelector('#load-practice');
+    const practiceForm = document.querySelector('#practice-form');
+    const practiceAnswer = document.querySelector('#practice-answer');
+    const submitPractice = document.querySelector('#submit-practice');
+    const practiceResult = document.querySelector('#practice-result');
+    const marks = { covered: '已覆盖', missing: '遗漏', needs_review: '待核对' };
+    const historyStatus = document.querySelector('#history-status');
+    const historyList = document.querySelector('#history-list');
+    const historyRecord = document.querySelector('#history-record');
+
+    function showFeedback(parent, feedback) {
+      const list = append(parent, 'ul', '', 'rubric');
+      for (const point of feedback) {
+        const item = append(list, 'li', '');
+        append(item, 'span', marks[point.status], point.status === 'needs_review' ? 'mark mark-review' : 'mark');
+        append(item, 'span', point.description);
+        append(item, 'p', point.feedback);
+      }
+    }
+
+    let historyRefresh = 0;
+    async function refreshHistory() {
+      const refresh = ++historyRefresh;
+      try {
+        const response = await fetch('/api/practice/history');
+        if (!response.ok) throw new Error('读取记录失败');
+        const entries = await response.json();
+        if (refresh !== historyRefresh) return;
+        historyList.replaceChildren();
+        historyStatus.textContent = entries.length ? '点击一条记录回看。' : '当前浏览器还没有练习记录。';
+        for (const entry of entries) {
+          const item = append(historyList, 'li', '');
+          const button = append(item, 'button', `${new Date(entry.submitted_at).toLocaleString()} · ${entry.question}`, 'example');
+          button.type = 'button';
+          button.dataset.recordId = entry.id;
+        }
+      } catch {
+        if (refresh !== historyRefresh) return;
+        historyStatus.textContent = '暂时无法读取练习记录，请刷新页面重试。';
+      }
+    }
+
+    let activeRecord;
+    historyList.addEventListener('click', async event => {
+      const button = event.target.closest('button[data-record-id]');
+      if (!button) return;
+      activeRecord?.abort();
+      const request = new AbortController();
+      activeRecord = request;
+      historyRecord.replaceChildren();
+      append(historyRecord, 'p', '正在读取记录…', 'notice');
+      try {
+        const response = await fetch(`/api/practice/history/${button.dataset.recordId}`, { signal: request.signal });
+        if (!response.ok) throw new Error('读取详情失败');
+        const record = await response.json();
+        if (activeRecord !== request) return;
+        historyRecord.replaceChildren();
+        append(historyRecord, 'h3', '原题');
+        append(historyRecord, 'p', record.question);
+        append(historyRecord, 'h3', '你的答案');
+        append(historyRecord, 'p', record.answer, 'saved-answer');
+        append(historyRecord, 'h3', '当时的反馈');
+        showFeedback(historyRecord, record.feedback);
+      } catch {
+        if (activeRecord !== request) return;
+        historyRecord.replaceChildren();
+        append(historyRecord, 'p', '暂时无法打开这条记录，请重试。', 'notice missing');
+      }
+    });
+    refreshHistory();
+
+    loadPractice.addEventListener('click', async () => {
+      loadPractice.disabled = true;
+      practiceForm.hidden = true;
+      practiceResult.replaceChildren();
+      practiceQuestion.textContent = '正在取题…';
+      try {
+        const response = await fetch('/api/practice/question');
+        if (!response.ok) throw new Error('取题失败');
+        const question = await response.json();
+        practiceQuestion.textContent = question.question;
+        practiceAnswer.value = '';
+        practiceAnswer.readOnly = false;
+        submitPractice.disabled = false;
+        submitPractice.textContent = '提交答案';
+        practiceForm.hidden = false;
+        loadPractice.textContent = '重新练习这道题';
+        practiceAnswer.focus();
+      } catch {
+        practiceQuestion.textContent = '暂时无法出题，请重试。';
+      } finally {
+        loadPractice.disabled = false;
+      }
+    });
+
+    practiceForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submitPractice.disabled) return;
+      const answer = practiceAnswer.value;
+      practiceResult.replaceChildren();
+      if (!answer.trim()) {
+        append(practiceResult, 'p', '请先填写答案。', 'notice missing');
+        return;
+      }
+      submitPractice.disabled = true;
+      loadPractice.disabled = true;
+      practiceAnswer.readOnly = true;
+      append(practiceResult, 'p', '正在检查答题要点…', 'notice');
+      try {
+        const response = await fetch('/api/practice/submit', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({answer})
+        });
+        if (!response.ok) throw new Error('交卷失败');
+        const submission = await response.json();
+        practiceResult.replaceChildren();
+        append(practiceResult, 'h2', '答题反馈');
+        append(practiceResult, 'p', '这是关键词规则给出的练习提示，有疑义的表达请核对。');
+        showFeedback(practiceResult, submission.feedback);
+        append(practiceResult, 'h2', '参考答案');
+        append(practiceResult, 'p', submission.reference_answer);
+        submitPractice.textContent = '已提交';
+        refreshHistory();
+      } catch {
+        practiceResult.replaceChildren();
+        append(practiceResult, 'p', '暂时无法交卷，答案还在，请重试。', 'notice missing');
+        submitPractice.disabled = false;
+        practiceAnswer.readOnly = false;
+      } finally {
+        loadPractice.disabled = false;
       }
     });
   </script>
